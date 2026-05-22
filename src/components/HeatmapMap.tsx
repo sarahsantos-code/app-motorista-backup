@@ -1,57 +1,87 @@
 "use client";
 
-import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import { useEffect } from "react";
+import { MapContainer, TileLayer, Circle, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
 export interface HeatPoint {
   lat: number;
   lng: number;
-  weight: number;
-  label: string;
-  entregues: number;
-  insucessos: number;
+  weight: number; // 0–100
+  label?: string;
+  entregues?: number;
+  insucessos?: number;
 }
 
-function getColor(weight: number): string {
-  if (weight >= 80) return "#dc2626";
-  if (weight >= 60) return "#ea580c";
-  if (weight >= 40) return "#ca8a04";
-  if (weight >= 20) return "#16a34a";
-  return "#2563eb";
+interface Props {
+  center: [number, number];
+  zoom?: number;
+  points: HeatPoint[];
+  height?: string;
 }
 
-export default function HeatmapMap({ points }: { points: HeatPoint[] }) {
+function lerpHex(a: string, b: string, t: number): string {
+  const parse = (s: string, o: number) => parseInt(s.slice(o, o + 2), 16);
+  const r = Math.round(parse(a, 1) + (parse(b, 1) - parse(a, 1)) * t);
+  const g = Math.round(parse(a, 3) + (parse(b, 3) - parse(a, 3)) * t);
+  const bl = Math.round(parse(a, 5) + (parse(b, 5) - parse(a, 5)) * t);
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`;
+}
+
+function getHeatColor(weight: number): string {
+  const stops = [
+    { at: 0,   color: "#2563eb" },
+    { at: 33,  color: "#16a34a" },
+    { at: 66,  color: "#eab308" },
+    { at: 100, color: "#dc2626" },
+  ];
+  const w = Math.max(0, Math.min(100, weight));
+  for (let i = 0; i < stops.length - 1; i++) {
+    const lo = stops[i], hi = stops[i + 1];
+    if (w <= hi.at) {
+      const t = (w - lo.at) / (hi.at - lo.at);
+      return lerpHex(lo.color, hi.color, t);
+    }
+  }
+  return stops[stops.length - 1].color;
+}
+
+function HeatPane() {
+  const map = useMap();
+  useEffect(() => {
+    if (!map.getPane("heatmapPane")) {
+      const pane = map.createPane("heatmapPane");
+      pane.style.zIndex = "399";
+      pane.style.filter = "blur(18px)";
+      pane.style.opacity = "0.88";
+    }
+  }, [map]);
+  return null;
+}
+
+export default function HeatmapMap({ center, zoom = 12, points, height = "400px" }: Props) {
   return (
     <MapContainer
-      center={[-23.5505, -46.6333]}
-      zoom={12}
-      style={{ height: "100%", width: "100%", borderRadius: "0.75rem" }}
+      center={center}
+      zoom={zoom}
+      style={{ height, width: "100%" }}
+      className="rounded-xl"
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
       />
-      {points.map((p, i) => (
-        <CircleMarker
-          key={i}
-          center={[p.lat, p.lng]}
-          radius={Math.max(10, p.weight * 0.5)}
-          fillColor={getColor(p.weight)}
-          fillOpacity={0.55}
-          color={getColor(p.weight)}
-          weight={1}
-          opacity={0.8}
-        >
-          <Popup>
-            <div className="text-sm min-w-[120px]">
-              <p className="font-bold text-gray-900 text-xs">{p.label}</p>
-              <p className="text-xs text-green-600 mt-1">✓ {p.entregues} entregues</p>
-              <p className="text-xs text-red-500">✗ {p.insucessos} insucessos</p>
-              <p className="text-xs text-gray-400 mt-1">Intensidade: {p.weight}</p>
-            </div>
-          </Popup>
-        </CircleMarker>
-      ))}
+      <HeatPane />
+      {points.map((pt, i) => {
+        const color = getHeatColor(pt.weight);
+        return [
+          <Circle key={`${i}-a`} center={[pt.lat, pt.lng]} radius={900} fillColor={color} fillOpacity={0.10} stroke={false} pane="heatmapPane" />,
+          <Circle key={`${i}-b`} center={[pt.lat, pt.lng]} radius={600} fillColor={color} fillOpacity={0.15} stroke={false} pane="heatmapPane" />,
+          <Circle key={`${i}-c`} center={[pt.lat, pt.lng]} radius={380} fillColor={color} fillOpacity={0.20} stroke={false} pane="heatmapPane" />,
+          <Circle key={`${i}-d`} center={[pt.lat, pt.lng]} radius={200} fillColor={color} fillOpacity={0.30} stroke={false} pane="heatmapPane" />,
+          <Circle key={`${i}-e`} center={[pt.lat, pt.lng]} radius={80}  fillColor={color} fillOpacity={0.42} stroke={false} pane="heatmapPane" />,
+        ];
+      })}
     </MapContainer>
   );
 }

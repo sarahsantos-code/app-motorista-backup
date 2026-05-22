@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:motorista": "next dev --port 3002",
+    "dev:3001": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

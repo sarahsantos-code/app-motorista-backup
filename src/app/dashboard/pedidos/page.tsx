@@ -1,12 +1,30 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import dynamic from "next/dynamic";
 import {
   Plus, Search, Filter, X, Phone, MapPin, Package, User, Truck,
   CheckCircle, Clock, Circle, Printer, RotateCcw, Ban, Edit2,
   AlertTriangle, Navigation, Camera, FileSignature, BarChart2,
-  ChevronDown, ChevronUp, Layers,
+  ChevronDown, ChevronUp, Layers, Map,
 } from "lucide-react";
+import type { DriverPin } from "@/components/DriversMap";
+
+const DriversMap = dynamic(() => import("@/components/DriversMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[500px] bg-sky-50 rounded-xl flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  ),
+});
+
+const rastreamentoDrivers: DriverPin[] = [
+  { id: "1", nome: "Roberto Ferreira", status: "ON_ROUTE", statusLabel: "Em rota",    lat: -23.5614, lng: -46.6565, placa: "ABC-1D34", slaMedia: 91.8 },
+  { id: "2", nome: "Marcos Oliveira",  status: "ON_ROUTE", statusLabel: "Em rota",    lat: -23.5489, lng: -46.6388, placa: "DEF-2E56", slaMedia: 88.2 },
+  { id: "3", nome: "Paulo Santos",     status: "ACTIVE",   statusLabel: "Disponível", lat: -23.5832, lng: -46.6827, placa: "GHI-3F78", slaMedia: 96.6 },
+  { id: "4", nome: "Thiago Ramos",     status: "INACTIVE", statusLabel: "Inativo",    lat: -23.5391, lng: -46.6514, placa: "JKL-4G90", slaMedia: 97.2 },
+];
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import {
@@ -519,7 +537,10 @@ const QUICK_STATUS: { value: StatusPedido | ""; label: string }[] = [
   { value: "OCORRENCIA", label: "Ocorrências" },
 ];
 
+type PageTab = "lista" | "rastreamento";
+
 export default function PedidosPage() {
+  const [pageTab, setPageTab] = useState<PageTab>("lista");
   const [selected, setSelected] = useState<PedidoDetail | null>(null);
   const [search, setSearch] = useState("");
   const [quickStatus, setQuickStatus] = useState<StatusPedido | "">("");
@@ -558,10 +579,40 @@ export default function PedidosPage() {
           <h1 className="text-2xl font-bold text-gray-900">Pedidos</h1>
           <p className="text-sm text-gray-500 mt-1">Gestão de ordens de coleta e entrega</p>
         </div>
-        <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
-          <Plus size={16} /> Novo Pedido
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
+            <button onClick={() => setPageTab("lista")} className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all", pageTab === "lista" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
+              <Package size={14} /> Lista
+            </button>
+            <button onClick={() => setPageTab("rastreamento")} className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all", pageTab === "rastreamento" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
+              <Map size={14} /> Rastreamento
+            </button>
+          </div>
+          <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+            <Plus size={16} /> Novo Pedido
+          </button>
+        </div>
       </div>
+
+      {/* Rastreamento tab */}
+      {pageTab === "rastreamento" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-4 gap-4 text-center">
+            {(["ENTREGUE","EM_TRANSITO","PENDENTE","OCORRENCIA"] as StatusPedido[]).map((s) => (
+              <div key={s} className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-2xl font-bold text-gray-900">{pedidosMock.filter((p) => p.status === s).length}</p>
+                <Badge className={`mt-1 ${STATUS_PEDIDO_COLORS[s]}`}>{STATUS_PEDIDO_LABELS[s]}</Badge>
+              </div>
+            ))}
+          </div>
+          <div style={{ height: 500 }} className="rounded-xl overflow-hidden border border-gray-200">
+            <DriversMap drivers={rastreamentoDrivers} />
+          </div>
+        </div>
+      )}
+
+      {/* Lista tab */}
+      {pageTab === "lista" && (<>
 
       {/* Quick status chips */}
       <div className="flex gap-2 flex-wrap">
@@ -738,6 +789,7 @@ export default function PedidosPage() {
       </Card>
 
       {selected && <PedidoDrawer pedido={selected} onClose={handleClose} />}
+      </>)}
     </div>
   );
 }
