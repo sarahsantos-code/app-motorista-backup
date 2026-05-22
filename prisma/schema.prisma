@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StatusPedido {
+  PENDENTE
+  COLETADO
+  EM_TRANSITO
+  ENTREGUE
+  DEVOLVIDO
+  CANCELADO
+  OCORRENCIA
+}
+
+enum TipoServico {
+  EXPRESSO
+  ECONOMICO
+  MESMO_DIA
+  AGENDADO
+}
+
+enum StatusNF {
+  PENDENTE
+  AUTORIZADA
+  CANCELADA
+  DENEGADA
+}
+
+enum StatusFinanceiro {
+  ABERTO
+  FECHADO
+  PAGO
+  CONTESTADO
+}
+
+enum TipoOcorrencia {
+  ENDERECO_NAO_ENCONTRADO
+  DESTINATARIO_AUSENTE
+  RECUSADO
+  AVARIADO
+  EXTRAVIADO
+  OUTROS
+}
+
+enum StatusRota {
+  PLANEJADA
+  EM_ANDAMENTO
+  CONCLUIDA
+  CANCELADA
+}
+
+enum DriverStatus {
+  ACTIVE
+  INACTIVE
+  ON_ROUTE
+  BLOCKED
+}
+
+model Driver {
+  id          String       @id @default(cuid())
+  nome        String
+  cpf         String       @unique
+  telefone    String?
+  email       String?
+  tipoVeiculo String?
+  placa       String?
+  status      DriverStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  pedidos    Pedido[]
+  rotas      Rota[]
+  fechamentos FechamentoFinanceiro[]
+
+  @@map("motoristas")
+}
+
+model Pedido {
+  id                   String       @id @default(cuid())
+  numeroPedido         String       @unique
+  nomeDestinatario     String
+  cpfCnpjDestinatario  String?
+  emailDestinatario    String?
+  telefoneDestinatario String?
+  enderecoRua          String
+  enderecoNumero       String
+  enderecoComplemento  String?
+  enderecoBairro       String
+  enderecoCidade       String
+  enderecoUF           String       @db.VarChar(2)
+  enderecoCEP          String       @db.VarChar(9)
+  enderecoLatitude     Float?
+  enderecoLongitude    Float?
+  pesoKg               Float
+  volumesCubicos       Float?
+  valorDeclarado       Float
+  tipoServico          TipoServico  @default(ECONOMICO)
+  status               StatusPedido @default(PENDENTE)
+  dataColeta           DateTime?
+  dataPrevistaEntrega  DateTime?
+  dataEntrega          DateTime?
+  observacoes          String?
+  codigoRastreio       String?
+  driverId             String?
+  rotaId               String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  driver         Driver?              @relation(fields: [driverId], references: [id])
+  rota           Rota?                @relation(fields: [rotaId], references: [id])
+  eventos        EventoRastreamento[]
+  ocorrencias    Ocorrencia[]
+  notasFiscais   NotaFiscal[]
+  itemFechamento ItemFechamento?
+
+  @@map("pedidos")
+}
+
+model EventoRastreamento {
+  id        String       @id @default(cuid())
+  pedidoId  String
+  status    StatusPedido
+  descricao String
+  cidade    String?
+  uf        String?      @db.VarChar(2)
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime     @default(now())
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@map("eventos_rastreamento")
+}
+
+model Ocorrencia {
+  id        String         @id @default(cuid())
+  pedidoId  String
+  tipo      TipoOcorrencia
+  descricao String
+  resolvida Boolean        @default(false)
+  resolucao String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@map("ocorrencias")
+}
+
+model Rota {
+  id               String     @id @default(cuid())
+  nome             String
+  data             DateTime   @db.Date
+  driverId         String
+  veiculo          String?
+  placa            String?
+  status           StatusRota @default(PLANEJADA)
+  distanciaKm      Float?
+  tempoEstimadoMin Int?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  driver  Driver   @relation(fields: [driverId], references: [id])
+  pedidos Pedido[]
+
+  @@map("rotas")
+}
+
+model NotaFiscal {
+  id          String   @id @default(cuid())
+  pedidoId    String
+  numero      String
+  serie       String   @default("1")
+  chaveAcesso String   @unique
+  valor       Float
+  status      StatusNF @default(PENDENTE)
+  xmlUrl      String?
+  pdfUrl      String?
+  dataEmissao DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@map("notas_fiscais")
+}
+
+model FechamentoFinanceiro {
+  id           String           @id @default(cuid())
+  driverId     String
+  periodo      String
+  dataInicio   DateTime         @db.Date
+  dataFim      DateTime         @db.Date
+  totalFrete   Float            @default(0)
+  totalPedidos Int              @default(0)
+  status       StatusFinanceiro @default(ABERTO)
+  observacoes  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  driver Driver          @relation(fields: [driverId], references: [id])
+  itens  ItemFechamento[]
+
+  @@map("fechamentos_financeiros")
+}
+
+model ItemFechamento {
+  id           String               @id @default(cuid())
+  fechamentoId String
+  pedidoId     String               @unique
+  valorFrete   Float
+  pesoKg       Float
+  tipoServico  TipoServico
+  createdAt    DateTime             @default(now())
+
+  fechamento FechamentoFinanceiro @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  pedido     Pedido               @relation(fields: [pedidoId], references: [id])
+
+  @@map("itens_fechamento")
+}
+
+model MetricaDiaria {
+  id                String   @id @default(cuid())
+  data              DateTime @db.Date @unique
+  totalPedidos      Int      @default(0)
+  pedidosEntregues  Int      @default(0)
+  pedidosOcorrencia Int      @default(0)
+  pedidosDevolvidos Int      @default(0)
+  taxaEntrega       Float    @default(0)
+  prazoMedio        Float    @default(0)
+  custoTotalFrete   Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("metricas_diarias")
+}
