@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
 import {
   DollarSign, FileText, CheckCircle, Clock, TrendingUp,
-  ChevronDown, ChevronUp, Plus, Check, X, AlertTriangle,
-  RefreshCw, User, Calendar, Download, Tag, BarChart2,
+  ChevronDown, ChevronUp, ChevronRight, Plus, Check, X, AlertTriangle,
+  RefreshCw, User, Calendar, Download, Tag, Search,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -33,30 +33,41 @@ const statusNFColors: Record<NotaFiscalEntry["status"], string> = {
 
 const fechamentosMock = [
   {
-    id: "1", periodo: "Maio/2025 — Quinzena 1", motorista: "Roberto Ferreira",
-    dataInicio: new Date("2025-05-01"), dataFim: new Date("2025-05-15"),
+    id: "1", periodo: "Semana 20/25 (12–18 Mai)", motorista: "Roberto Ferreira", placa: "ABC-1D34",
+    dataInicio: new Date("2025-05-12"), dataFim: new Date("2025-05-18"),
     totalPedidos: 180, totalFrete: 9240.0, status: "ABERTO" as StatusFinanceiro,
+    dias: [
+      { data: "Seg, 12/05", pedidos: 28, frete: 1440.0 },
+      { data: "Ter, 13/05", pedidos: 31, frete: 1590.0 },
+      { data: "Qua, 14/05", pedidos: 35, frete: 1800.0 },
+      { data: "Qui, 15/05", pedidos: 42, frete: 2160.0 },
+      { data: "Sex, 16/05", pedidos: 44, frete: 2250.0 },
+    ],
   },
   {
-    id: "2", periodo: "Abril/2025 — Quinzena 2", motorista: "Paulo Santos",
-    dataInicio: new Date("2025-04-16"), dataFim: new Date("2025-04-30"),
+    id: "2", periodo: "Semana 19/25 (05–11 Mai)", motorista: "Paulo Santos", placa: "GHI-3F78",
+    dataInicio: new Date("2025-05-05"), dataFim: new Date("2025-05-11"),
     totalPedidos: 95, totalFrete: 4750.0, status: "PAGO" as StatusFinanceiro,
+    dias: [
+      { data: "Seg, 05/05", pedidos: 15, frete: 750.0 },
+      { data: "Ter, 06/05", pedidos: 18, frete: 900.0 },
+      { data: "Qua, 07/05", pedidos: 20, frete: 1000.0 },
+      { data: "Qui, 08/05", pedidos: 22, frete: 1100.0 },
+      { data: "Sex, 09/05", pedidos: 20, frete: 1000.0 },
+    ],
   },
   {
-    id: "3", periodo: "Abril/2025 — Quinzena 1", motorista: "Marcos Oliveira",
-    dataInicio: new Date("2025-04-01"), dataFim: new Date("2025-04-15"),
+    id: "3", periodo: "Semana 18/25 (28 Abr–04 Mai)", motorista: "Marcos Oliveira", placa: "DEF-2E56",
+    dataInicio: new Date("2025-04-28"), dataFim: new Date("2025-05-04"),
     totalPedidos: 72, totalFrete: 2880.0, status: "PAGO" as StatusFinanceiro,
+    dias: [
+      { data: "Seg, 28/04", pedidos: 12, frete: 480.0 },
+      { data: "Ter, 29/04", pedidos: 14, frete: 560.0 },
+      { data: "Qua, 30/04", pedidos: 15, frete: 600.0 },
+      { data: "Qui, 01/05", pedidos: 16, frete: 640.0 },
+      { data: "Sex, 02/05", pedidos: 15, frete: 600.0 },
+    ],
   },
-];
-
-const dailyData = [
-  { dia: "05/05", entregas: 42, frete: 2160 },
-  { dia: "06/05", entregas: 38, frete: 1900 },
-  { dia: "07/05", entregas: 55, frete: 2750 },
-  { dia: "08/05", entregas: 31, frete: 1550 },
-  { dia: "09/05", entregas: 48, frete: 2400 },
-  { dia: "10/05", entregas: 63, frete: 3150 },
-  { dia: "11/05", entregas: 57, frete: 2850 },
 ];
 
 const descontosData = [
@@ -73,7 +84,6 @@ const descontosChartData = [
   { nome: "Thiago R.", devoluções: 0, avarias: 0, atrasos: 1, reentregas: 0 },
 ];
 
-// ─── S2.2 period data ─────────────────────────────────────────────────────────
 const weeklyData = [
   { semana: "S1 Abr", entregas: 210, frete: 10500 },
   { semana: "S2 Abr", entregas: 188, frete: 9400 },
@@ -82,24 +92,7 @@ const weeklyData = [
   { semana: "S1 Mai", entregas: 334, frete: 16700 },
 ];
 
-const monthlyData = [
-  { mes: "Jan", entregas: 820, frete: 41000 },
-  { mes: "Fev", entregas: 760, frete: 38000 },
-  { mes: "Mar", entregas: 910, frete: 45500 },
-  { mes: "Abr", entregas: 883, frete: 44150 },
-  { mes: "Mai", entregas: 334, frete: 16700 },
-];
-
-const acumuladoKPIs = {
-  totalEntregas: 3707,
-  totalFrete: 185350,
-  slaMedia: 94.8,
-  ticketMedio: 50.0,
-  crescimentoMoM: 12.5,
-};
-
 type NFFilter = "TODOS" | "PENDENTE" | "APROVADA" | "REJEITADA";
-type PeriodTab = "diario" | "semanal" | "mensal" | "acumulado";
 
 interface RejectModalState {
   id: string;
@@ -109,13 +102,14 @@ interface RejectModalState {
 
 export default function FinanceiroPage() {
   const [showDescontos, setShowDescontos] = useState(false);
+  const [expandedFechamento, setExpandedFechamento] = useState<string | null>(null);
   const [notas, setNotas] = useState<NotaFiscalEntry[]>([]);
   const [loadingNotas, setLoadingNotas] = useState(true);
   const [filtroNF, setFiltroNF] = useState<NFFilter>("TODOS");
   const [rejectModal, setRejectModal] = useState<RejectModalState | null>(null);
   const [motivoRejeicao, setMotivoRejeicao] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [periodTab, setPeriodTab] = useState<PeriodTab>("diario");
+  const [buscaMotorista, setBuscaMotorista] = useState("");
 
   const carregarNotas = useCallback(async () => {
     setLoadingNotas(true);
@@ -225,87 +219,46 @@ export default function FinanceiroPage() {
   const aprovadas = notas.filter((n) => n.status === "APROVADA").length;
   const rejeitadas = notas.filter((n) => n.status === "REJEITADA").length;
 
-  const chartData = periodTab === "diario" ? dailyData : periodTab === "semanal" ? weeklyData : periodTab === "mensal" ? monthlyData : dailyData;
-  const xKey = periodTab === "diario" ? "dia" : periodTab === "semanal" ? "semana" : "mes";
+  const buscaLower = buscaMotorista.toLowerCase();
+  const fechamentosFiltrados = buscaLower
+    ? fechamentosMock.filter(
+        (f) =>
+          f.motorista.toLowerCase().includes(buscaLower) ||
+          f.placa.toLowerCase().includes(buscaLower)
+      )
+    : fechamentosMock;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Fechamento Financeiro & Notas Fiscais</h1>
-          <p className="text-sm text-gray-500 mt-1">Controle financeiro por motorista e revisão de notas fiscais</p>
-        </div>
-
-        {/* Period tabs */}
-        <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
-          {([
-            { id: "diario", label: "Diário" },
-            { id: "semanal", label: "Semanal" },
-            { id: "mensal", label: "Mensal" },
-            { id: "acumulado", label: "Acumulado" },
-          ] as { id: PeriodTab; label: string }[]).map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => setPeriodTab(id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                periodTab === id ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Fechamento Financeiro & Notas Fiscais</h1>
+        <p className="text-sm text-gray-500 mt-1">Controle financeiro por motorista e revisão de notas fiscais</p>
       </div>
 
-      {/* Acumulado KPIs */}
-      {periodTab === "acumulado" ? (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-          <div className="bg-white rounded-xl border border-gray-200 p-4 text-center col-span-1">
-            <p className="text-2xl font-black text-gray-900">{acumuladoKPIs.totalEntregas.toLocaleString("pt-BR")}</p>
-            <p className="text-xs text-gray-400 mt-0.5">Entregas totais</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-4 text-center col-span-1">
-            <p className="text-2xl font-black text-green-600">R$ {(acumuladoKPIs.totalFrete / 1000).toFixed(0)}k</p>
-            <p className="text-xs text-gray-400 mt-0.5">Frete acumulado</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-4 text-center col-span-1">
-            <p className="text-2xl font-black text-blue-600">{acumuladoKPIs.slaMedia}%</p>
-            <p className="text-xs text-gray-400 mt-0.5">SLA médio</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-4 text-center col-span-1">
-            <p className="text-2xl font-black text-gray-900">R$ {acumuladoKPIs.ticketMedio.toFixed(2)}</p>
-            <p className="text-xs text-gray-400 mt-0.5">Ticket médio</p>
-          </div>
-          <div className="bg-white rounded-xl border border-green-200 bg-green-50 p-4 text-center col-span-1">
-            <p className="text-2xl font-black text-green-600">+{acumuladoKPIs.crescimentoMoM}%</p>
-            <p className="text-xs text-green-500 mt-0.5">Cresc. mês a mês</p>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <StatCard
-            title="A Pagar (mês atual)"
-            value="R$ 18.240"
-            subtitle="4 fechamentos em aberto"
-            icon={DollarSign}
-            color="yellow"
-          />
-          <StatCard
-            title="Pago no Mês"
-            value="R$ 31.480"
-            subtitle="12 fechamentos liquidados"
-            icon={CheckCircle}
-            color="green"
-          />
-          <StatCard
-            title="NFs Pendentes"
-            value={String(pendentes)}
-            subtitle="Aguardando revisão"
-            icon={FileText}
-            color="blue"
-          />
-        </div>
-      )}
+      {/* KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          title="A Pagar (mês atual)"
+          value="R$ 18.240"
+          subtitle="4 fechamentos em aberto"
+          icon={DollarSign}
+          color="yellow"
+        />
+        <StatCard
+          title="Pago no Mês"
+          value="R$ 31.480"
+          subtitle="12 fechamentos liquidados"
+          icon={CheckCircle}
+          color="green"
+        />
+        <StatCard
+          title="NFs Pendentes"
+          value={String(pendentes)}
+          subtitle="Aguardando revisão"
+          icon={FileText}
+          color="blue"
+        />
+      </div>
 
       {/* NF Review Section */}
       <Card>
@@ -454,79 +407,49 @@ export default function FinanceiroPage() {
       </Card>
 
       {/* Charts */}
-      {periodTab !== "acumulado" && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>
-                Entregas {periodTab === "diario" ? "por Dia" : periodTab === "semanal" ? "por Semana" : "por Mês"}
-              </CardTitle>
-              <TrendingUp size={18} className="text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={200}>
-                <AreaChart data={chartData as any} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorEntregas" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip formatter={(v) => [`${v} entregas`]} />
-                  <Area type="monotone" dataKey="entregas" stroke="#3b82f6" strokeWidth={2} fill="url(#colorEntregas)" name="Entregas" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>
-                Frete Gerado {periodTab === "diario" ? "por Dia" : periodTab === "semanal" ? "por Semana" : "por Mês"} (R$)
-              </CardTitle>
-              <DollarSign size={18} className="text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={chartData as any} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => [`R$ ${Number(v).toLocaleString("pt-BR")}`]} />
-                  <Bar dataKey="frete" name="Frete (R$)" fill="#10b981" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Acumulado breakdown chart */}
-      {periodTab === "acumulado" && (
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Evolução Mensal Acumulada</CardTitle>
-            <BarChart2 size={18} className="text-blue-500" />
+            <CardTitle>Entregas por Semana</CardTitle>
+            <TrendingUp size={18} className="text-blue-500" />
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthlyData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+            <ResponsiveContainer width="100%" height={200}>
+              <AreaChart data={weeklyData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorEntregas" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="mes" tick={{ fontSize: 11 }} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11 }} allowDecimals={false} />
-                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar yAxisId="left" dataKey="entregas" name="Entregas" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar yAxisId="right" dataKey="frete" name="Frete R$" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <XAxis dataKey="semana" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <Tooltip formatter={(v) => [`${v} entregas`]} />
+                <Area type="monotone" dataKey="entregas" stroke="#3b82f6" strokeWidth={2} fill="url(#colorEntregas)" name="Entregas" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Frete Gerado por Semana (R$)</CardTitle>
+            <DollarSign size={18} className="text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={weeklyData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="semana" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(v) => [`R$ ${Number(v).toLocaleString("pt-BR")}`]} />
+                <Bar dataKey="frete" name="Frete (R$)" fill="#10b981" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
-      )}
+      </div>
 
       {/* Descontos */}
       <Card>
@@ -622,11 +545,23 @@ export default function FinanceiroPage() {
 
       {/* Fechamentos */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
           <CardTitle>Fechamentos por Motorista</CardTitle>
-          <button className="flex items-center gap-1.5 text-xs text-white bg-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-700">
-            <Plus size={12} /> Novo Fechamento
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                value={buscaMotorista}
+                onChange={(e) => setBuscaMotorista(e.target.value)}
+                placeholder="Buscar motorista ou placa..."
+                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-blue-400 w-52"
+              />
+            </div>
+            <button className="flex items-center gap-1.5 text-xs text-white bg-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-700 whitespace-nowrap">
+              <Plus size={12} /> Novo Fechamento
+            </button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <table className="w-full text-sm">
@@ -634,26 +569,87 @@ export default function FinanceiroPage() {
               <tr>
                 <th className="px-5 py-3 text-left">Período</th>
                 <th className="px-5 py-3 text-left">Motorista</th>
+                <th className="px-5 py-3 text-left">Placa</th>
                 <th className="px-5 py-3 text-right">Pedidos</th>
                 <th className="px-5 py-3 text-right">Total Frete</th>
                 <th className="px-5 py-3 text-left">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {fechamentosMock.map((f) => (
-                <tr key={f.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-5 py-3">
-                    <p className="font-medium text-gray-900 text-xs">{f.periodo}</p>
-                    <p className="text-xs text-gray-400">{formatDate(f.dataInicio)} – {formatDate(f.dataFim)}</p>
-                  </td>
-                  <td className="px-5 py-3 text-gray-600">{f.motorista}</td>
-                  <td className="px-5 py-3 text-right text-gray-600">{f.totalPedidos}</td>
-                  <td className="px-5 py-3 text-right font-semibold text-gray-900">{formatCurrency(f.totalFrete)}</td>
-                  <td className="px-5 py-3">
-                    <Badge className={statusFinanceiroColors[f.status]}>{STATUS_FINANCEIRO_LABELS[f.status]}</Badge>
+              {fechamentosFiltrados.map((f) => {
+                const isExpanded = expandedFechamento === f.id;
+                return (
+                  <Fragment key={f.id}>
+                    <tr
+                      className="hover:bg-gray-50 transition-colors cursor-pointer select-none"
+                      onClick={() => setExpandedFechamento(isExpanded ? null : f.id)}
+                    >
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-1.5">
+                          {isExpanded
+                            ? <ChevronDown size={13} className="text-blue-500 flex-shrink-0" />
+                            : <ChevronRight size={13} className="text-gray-300 flex-shrink-0" />
+                          }
+                          <div>
+                            <p className="font-medium text-gray-900 text-xs">{f.periodo}</p>
+                            <p className="text-xs text-gray-400">{formatDate(f.dataInicio)} – {formatDate(f.dataFim)}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3 text-gray-600">{f.motorista}</td>
+                      <td className="px-5 py-3 text-gray-500 font-mono text-xs">{f.placa}</td>
+                      <td className="px-5 py-3 text-right text-gray-600">{f.totalPedidos}</td>
+                      <td className="px-5 py-3 text-right font-semibold text-gray-900">{formatCurrency(f.totalFrete)}</td>
+                      <td className="px-5 py-3">
+                        <Badge className={statusFinanceiroColors[f.status]}>{STATUS_FINANCEIRO_LABELS[f.status]}</Badge>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={6} className="p-0 bg-blue-50/40 border-b border-blue-100">
+                          <div className="mx-5 my-3 border-l-2 border-blue-400 pl-4">
+                            <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-2">
+                              {f.motorista} · {f.periodo} · Detalhamento por Dia
+                            </p>
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr className="text-gray-400 uppercase tracking-wider">
+                                  <th className="py-1 text-left font-semibold w-32">Data</th>
+                                  <th className="py-1 text-right font-semibold">Pedidos</th>
+                                  <th className="py-1 text-right font-semibold">Frete</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-blue-100/60">
+                                {f.dias.map((dia) => (
+                                  <tr key={dia.data} className="hover:bg-blue-50/60">
+                                    <td className="py-1.5 font-medium text-gray-700">{dia.data}</td>
+                                    <td className="py-1.5 text-right text-gray-600">{dia.pedidos}</td>
+                                    <td className="py-1.5 text-right font-semibold text-gray-800">{formatCurrency(dia.frete)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                              <tfoot>
+                                <tr className="border-t border-blue-200">
+                                  <td className="py-1.5 font-bold text-gray-800">Total</td>
+                                  <td className="py-1.5 text-right font-bold text-gray-800">{f.totalPedidos}</td>
+                                  <td className="py-1.5 text-right font-bold text-blue-700">{formatCurrency(f.totalFrete)}</td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+              {fechamentosFiltrados.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-gray-400 text-sm">
+                    Nenhum fechamento encontrado para "{buscaMotorista}"
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </CardContent>

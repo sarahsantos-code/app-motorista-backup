@@ -39,7 +39,7 @@ export default function StatusCadastroPage() {
     setErro(false);
     try {
       const cpf = localStorage.getItem("motorista_cpf") ?? "";
-      const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+      const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
       const res = await fetch(`${dashUrl}/api/pre-cadastros?cpf=${cpf}`);
       if (res.ok) {
         const data = await res.json();

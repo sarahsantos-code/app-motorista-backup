@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   CheckCircle, XCircle, Package, Star,
-  Trophy, TrendingUp, Calendar, ChevronDown, ChevronUp, Map,
+  Trophy, TrendingUp, Calendar, ChevronDown, ChevronUp,
   Flame, Target, Lock, Zap, Shield, Award, Clock,
 } from "lucide-react";
 import { getRotas } from "@/lib/db";
@@ -240,27 +240,6 @@ export default function DashboardPage() {
                 </div>
                 <p className="text-xs text-gray-400 mt-1.5">{minhaPosicao.entregas} entregas · SLA {minhaPosicao.sla}%</p>
               </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-              <Map size={18} className="text-blue-600" />
-              <h2 className="font-bold text-gray-900 text-sm">Abrir rota no app</h2>
-            </div>
-            <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-              <button
-                onClick={() => { window.open("circuit://plan", "_blank"); }}
-                className="flex items-center justify-center gap-2 py-3 border-2 border-blue-100 bg-blue-50 rounded-xl text-sm font-bold text-blue-700 active:bg-blue-100"
-              >
-                <span className="text-base">🗺️</span> Circuit
-              </button>
-              <button
-                onClick={() => { window.open("spoke://route", "_blank"); }}
-                className="flex items-center justify-center gap-2 py-3 border-2 border-purple-100 bg-purple-50 rounded-xl text-sm font-bold text-purple-700 active:bg-purple-100"
-              >
-                <span className="text-base">🗺️</span> Spoke
-              </button>
             </div>
           </div>
 

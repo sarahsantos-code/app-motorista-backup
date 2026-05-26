@@ -43,6 +43,11 @@ export async function POST(req: NextRequest) {
       observacoes: body.observacoes ?? "",
       status: "PENDENTE",
       dataCadastro: new Date().toISOString().split("T")[0],
+      cidadesInteresse: body.cidadesInteresse ?? "",
+      fotoCNH: body.fotoCNH ?? undefined,
+      fotoDocVeiculo: body.fotoDocVeiculo ?? undefined,
+      fotoComprovanteEndereco: body.fotoComprovanteEndereco ?? undefined,
+      fotoPerfil: body.fotoPerfil ?? undefined,
       documentos: {
         cnh: !!body.fotoCNH,
         docVeiculo: !!body.fotoDocVeiculo,

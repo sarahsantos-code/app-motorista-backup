@@ -81,6 +81,7 @@ async function aplicarMarcaDagua(params: {
   photoUrl: string;
   nomeCliente: string;
   cpf: string;
+  endereco: string;
   assinaturaUrl?: string;
   coords?: { latitude: number; longitude: number };
 }): Promise<string> {
@@ -93,44 +94,105 @@ async function aplicarMarcaDagua(params: {
       const ctx = canvas.getContext("2d")!;
       ctx.drawImage(img, 0, 0);
 
-      const overlayH = Math.max(110, img.height * 0.18);
-      ctx.fillStyle = "rgba(0,0,0,0.62)";
-      ctx.fillRect(0, img.height - overlayH, img.width, overlayH);
+      const fontSize = Math.max(11, img.width * 0.025);
+      const lineH = fontSize * 1.65;
+      const overlayH = Math.max(160, lineH * 6.8);
+      const pad = 12;
+      const overlayTop = img.height - overlayH;
+      const sigColW = img.width * 0.32;
+      const textMaxW = img.width - sigColW - pad * 3;
 
-      const fontSize = Math.max(12, img.width * 0.028);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${fontSize}px Arial`;
-      ctx.fillText(params.nomeCliente, 10, img.height - overlayH + fontSize + 6);
-      ctx.font = `${fontSize * 0.85}px Arial`;
-      ctx.fillStyle = "#dddddd";
-      ctx.fillText(`CPF: ${params.cpf}`, 10, img.height - overlayH + fontSize * 2.2 + 6);
-      ctx.fillText(new Date().toLocaleString("pt-BR"), 10, img.height - overlayH + fontSize * 3.4 + 6);
-      if (params.coords) {
-        ctx.fillText(
-          `GPS: ${params.coords.latitude.toFixed(5)}, ${params.coords.longitude.toFixed(5)}`,
-          10, img.height - overlayH + fontSize * 4.6 + 6
-        );
+      function truncate(text: string, maxW: number): string {
+        if (ctx.measureText(text).width <= maxW) return text;
+        let t = text;
+        while (t.length > 0 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+        return t + "…";
       }
 
-      const drawFinal = () => resolve(canvas.toDataURL("image/jpeg", 0.88));
+      function drawTextOverlay() {
+        ctx.fillStyle = "rgba(0,0,0,0.74)";
+        ctx.fillRect(0, overlayTop, img.width, overlayH);
 
-      if (params.assinaturaUrl && params.assinaturaUrl.startsWith("data:")) {
-        const sig = new window.Image();
-        sig.onload = () => {
-          const sigW = Math.min(180, img.width * 0.28);
-          const sigH = (sig.height / sig.width) * sigW;
-          const sx = img.width - sigW - 10;
-          const sy = img.height - overlayH + 8;
-          ctx.globalAlpha = 0.85;
-          ctx.drawImage(sig, sx, sy, sigW, sigH);
-          ctx.globalAlpha = 1;
-          drawFinal();
-        };
-        sig.onerror = drawFinal;
-        sig.src = params.assinaturaUrl;
-      } else {
-        drawFinal();
+        // Row 1 — nome do cliente
+        ctx.font = `bold ${fontSize}px Arial`;
+        ctx.fillStyle = "#ffffff";
+        ctx.textBaseline = "middle";
+        ctx.fillText(truncate(params.nomeCliente, textMaxW), pad, overlayTop + lineH * 0.9);
+
+        // Row 2 — endereço
+        ctx.font = `${Math.round(fontSize * 0.82)}px Arial`;
+        ctx.fillStyle = "#c8d8ff";
+        ctx.fillText(truncate(params.endereco, textMaxW), pad, overlayTop + lineH * 2.05);
+
+        // Row 3 — documento
+        ctx.fillStyle = "#bbbbbb";
+        ctx.fillText(`Doc: ${params.cpf}`, pad, overlayTop + lineH * 3.1);
+
+        // Row 4 — horário da baixa
+        const ts = new Date().toLocaleString("pt-BR", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+        });
+        ctx.fillStyle = "#dddddd";
+        ctx.fillText(ts, pad, overlayTop + lineH * 4.15);
+
+        // Row 5 — coordenadas
+        if (params.coords) {
+          ctx.fillStyle = "#88ffaa";
+          ctx.fillText(
+            `GPS ${params.coords.latitude.toFixed(5)}, ${params.coords.longitude.toFixed(5)}`,
+            pad, overlayTop + lineH * 5.2
+          );
+        }
       }
+
+      function drawSignature(onDone: () => void) {
+        if (params.assinaturaUrl && params.assinaturaUrl.startsWith("data:")) {
+          const sig = new window.Image();
+          sig.onload = () => {
+            const sigW = Math.min(sigColW - pad, img.width * 0.28);
+            const sigH = (sig.height / sig.width) * sigW;
+            const sigX = img.width - sigW - pad;
+            const sigY = overlayTop + (overlayH - sigH) / 2;
+
+            // White background behind signature
+            ctx.globalAlpha = 0.15;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(sigX - 4, sigY - 4, sigW + 8, sigH + 8);
+            ctx.globalAlpha = 0.88;
+            ctx.drawImage(sig, sigX, sigY, sigW, sigH);
+            ctx.globalAlpha = 1;
+            onDone();
+          };
+          sig.onerror = onDone;
+          sig.src = params.assinaturaUrl;
+        } else {
+          onDone();
+        }
+      }
+
+      function finalize() {
+        resolve(canvas.toDataURL("image/jpeg", 0.88));
+      }
+
+      const logo = new window.Image();
+      logo.onload = () => {
+        const logoW = Math.min(130, img.width * 0.20);
+        const logoH = (logo.height / logo.width) * logoW;
+        const logoPad = 10;
+        ctx.globalAlpha = 0.90;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(logoPad, logoPad, logoW + logoPad * 2, logoH + logoPad * 2);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(logo, logoPad * 2, logoPad * 2, logoW, logoH);
+        drawTextOverlay();
+        drawSignature(finalize);
+      };
+      logo.onerror = () => {
+        drawTextOverlay();
+        drawSignature(finalize);
+      };
+      logo.src = "/cubbo-logo.svg";
     };
     img.onerror = () => resolve(params.photoUrl);
     img.src = params.photoUrl;
@@ -190,6 +252,7 @@ export function ModalConfirmarEntrega({
         photoUrl: foto,
         nomeCliente: nomeRecebedor || destinatario,
         cpf: documentoRecebedor,
+        endereco,
         assinaturaUrl: tipoAssinatura === "desenho" ? assinatura : undefined,
         coords: gps,
       });

@@ -105,7 +105,7 @@ export default function FinanceiroPage() {
     // Sync NF statuses from TMS (picks up admin approve/reject)
     const motoristaCPF = localStorage.getItem("motorista_cpf");
     if (motoristaCPF) {
-      const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+      const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
       fetch(`${dashUrl}/api/notas-fiscais?cpf=${motoristaCPF}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((tmsNotas: Array<{ id: string; status: string; motivoRejeicao?: string }> | null) => {

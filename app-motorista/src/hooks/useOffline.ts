@@ -4,32 +4,32 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { getSyncQueue, removeSyncItem } from "@/lib/db";
 import type { SyncQueue } from "@/types";
 
-const DASH_URL = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+const DASH_URL = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
 
 async function processItem(item: SyncQueue): Promise<boolean> {
   try {
-    switch (item.type) {
+    switch (item.tipo) {
       case "ENTREGA": {
         const res = await fetch(`${DASH_URL}/api/entregas`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(item.data),
+          body: JSON.stringify(item.payload),
         });
         return res.ok;
       }
-      case "MENSAGEM": {
+      case "INSUCESSO": {
         const res = await fetch(`${DASH_URL}/api/torre`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(item.data),
+          body: JSON.stringify(item.payload),
         });
         return res.ok;
       }
-      case "FOTO": {
+      case "LOCALIZACAO": {
         const res = await fetch(`${DASH_URL}/api/torre`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(item.data),
+          body: JSON.stringify(item.payload),
         });
         return res.ok;
       }

@@ -1,9 +1,142 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Plus, Printer, FileText, Check } from "lucide-react";
+import { Download, Plus, Printer, FileText, Check, FileCheck2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { formatDate, formatCurrency } from "@/lib/utils";
+
+// ─── CT-e mock data ───────────────────────────────────────────────────────────
+
+interface CTeEntry {
+  id: string;
+  chave: string;
+  numero: string;
+  serie: string;
+  dataEmissao: Date;
+  emitente: string;
+  destinatario: string;
+  tomador: string;
+  origem: string;
+  destino: string;
+  valorTotal: number;
+  pesoKg: number;
+  status: "AUTORIZADO" | "CANCELADO" | "PENDENTE";
+  modal: string;
+  nfes: string[];
+}
+
+const cteMock: CTeEntry[] = [
+  {
+    id: "cte-001", chave: "35250530124507000108570010000001231000012312", numero: "000001231", serie: "001",
+    dataEmissao: new Date("2025-05-10T08:00:00"), emitente: "CUBBO TECNOLOGIA S.A.",
+    destinatario: "João Silva", tomador: "Remetente", origem: "São Paulo/SP", destino: "Porto Alegre/RS",
+    valorTotal: 4250.0, pesoKg: 28.4, status: "AUTORIZADO", modal: "Rodoviário",
+    nfes: ["NF-12345", "NF-12346", "NF-12347"],
+  },
+  {
+    id: "cte-002", chave: "35250530124507000108570010000001232000012328", numero: "000001232", serie: "001",
+    dataEmissao: new Date("2025-05-09T07:30:00"), emitente: "CUBBO TECNOLOGIA S.A.",
+    destinatario: "Fernanda Rocha", tomador: "Remetente", origem: "São Paulo/SP", destino: "Curitiba/PR",
+    valorTotal: 9800.0, pesoKg: 56.1, status: "AUTORIZADO", modal: "Rodoviário",
+    nfes: ["NF-12348", "NF-12349"],
+  },
+  {
+    id: "cte-003", chave: "35250530124507000108570010000001233000012335", numero: "000001233", serie: "001",
+    dataEmissao: new Date("2025-05-10T09:15:00"), emitente: "CUBBO TECNOLOGIA S.A.",
+    destinatario: "Bruno Torres", tomador: "Tomador", origem: "São Paulo/SP", destino: "Belo Horizonte/MG",
+    valorTotal: 1890.0, pesoKg: 12.0, status: "PENDENTE", modal: "Rodoviário",
+    nfes: ["NF-12350"],
+  },
+  {
+    id: "cte-004", chave: "35250530124507000108570010000001220000012206", numero: "000001220", serie: "001",
+    dataEmissao: new Date("2025-05-07T14:00:00"), emitente: "CUBBO TECNOLOGIA S.A.",
+    destinatario: "Ana Costa", tomador: "Remetente", origem: "Rio de Janeiro/RJ", destino: "São Paulo/SP",
+    valorTotal: 2100.0, pesoKg: 18.2, status: "CANCELADO", modal: "Rodoviário",
+    nfes: ["NF-12310"],
+  },
+];
+
+const cteStatusColors: Record<CTeEntry["status"], string> = {
+  AUTORIZADO: "bg-green-100 text-green-700",
+  CANCELADO: "bg-red-100 text-red-700",
+  PENDENTE: "bg-yellow-100 text-yellow-700",
+};
+
+function CTePage() {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-gray-500">Conhecimentos de Transporte Eletrônico emitidos</p>
+        <button className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+          <Plus size={14} /> Emitir CT-e
+        </button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+          <p className="text-2xl font-black text-green-600">{cteMock.filter(c => c.status === "AUTORIZADO").length}</p>
+          <p className="text-xs text-gray-500 mt-0.5">Autorizados</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+          <p className="text-2xl font-black text-yellow-500">{cteMock.filter(c => c.status === "PENDENTE").length}</p>
+          <p className="text-xs text-gray-500 mt-0.5">Pendentes</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+          <p className="text-2xl font-black text-red-500">{cteMock.filter(c => c.status === "CANCELADO").length}</p>
+          <p className="text-xs text-gray-500 mt-0.5">Cancelados</p>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle>CT-e Emitidos</CardTitle></CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[900px]">
+              <thead className="bg-gray-50 text-xs text-gray-400 uppercase tracking-wider">
+                <tr>
+                  {["Número/Série", "Data Emissão", "Emitente", "Destinatário", "Origem → Destino", "NF-e vinculadas", "Peso", "Valor", "Status", ""].map((h) => (
+                    <th key={h} className="px-4 py-2.5 text-left font-semibold">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {cteMock.map((cte) => (
+                  <tr key={cte.id} className="hover:bg-gray-50/60 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-xs font-bold text-blue-600">{cte.numero}/{cte.serie}</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5 font-mono truncate max-w-[120px]" title={cte.chave}>{cte.chave.slice(0, 18)}…</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{cte.dataEmissao.toLocaleDateString("pt-BR")} {cte.dataEmissao.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="px-4 py-3 text-xs text-gray-700 font-medium">{cte.emitente}</td>
+                    <td className="px-4 py-3 text-xs text-gray-700">{cte.destinatario}<br /><span className="text-gray-400">{cte.tomador}</span></td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{cte.origem}<br /><span className="font-semibold text-gray-800">→ {cte.destino}</span></td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-0.5">
+                        {cte.nfes.map((nf) => (
+                          <span key={nf} className="text-[10px] font-mono bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{nf}</span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{cte.pesoKg} kg</td>
+                    <td className="px-4 py-3 text-xs font-semibold text-gray-900">{formatCurrency(cte.valorTotal)}</td>
+                    <td className="px-4 py-3"><Badge className={cteStatusColors[cte.status]}>{cte.status}</Badge></td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1">
+                        <button className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50" title="Baixar DACTE"><Download size={12} /></button>
+                        <button className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50" title="Imprimir"><Printer size={12} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 // ─── mock data ────────────────────────────────────────────────────────────────
 
@@ -241,22 +374,45 @@ function RomaneioPreview({ rom }: { rom: Romaneio }) {
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
+type RomaneioTab = "romaneio" | "cte";
+
 export default function RomaneioPage() {
   const [selected, setSelected] = useState<Romaneio>(romaneiosMock[0]);
+  const [activeTab, setActiveTab] = useState<RomaneioTab>("romaneio");
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Romaneio Legal PDF</h1>
-          <p className="text-sm text-gray-500 mt-1">Gere romaneios de última milha com validade legal para os motoristas próprios</p>
+          <h1 className="text-2xl font-bold text-gray-900">Romaneio / CT-e</h1>
+          <p className="text-sm text-gray-500 mt-1">Romaneios de última milha e Conhecimentos de Transporte Eletrônico</p>
         </div>
-        <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
-          <Plus size={16} /> Novo Romaneio
+        {activeTab === "romaneio" && (
+          <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+            <Plus size={16} /> Novo Romaneio
+          </button>
+        )}
+      </div>
+
+      {/* Tab switcher */}
+      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
+        <button
+          onClick={() => setActiveTab("romaneio")}
+          className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === "romaneio" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+        >
+          <FileText size={14} /> Romaneio
+        </button>
+        <button
+          onClick={() => setActiveTab("cte")}
+          className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === "cte" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+        >
+          <FileCheck2 size={14} /> CT-e
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      {activeTab === "cte" && <CTePage />}
+
+      {activeTab === "romaneio" && <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* List */}
         <div className="lg:col-span-1 space-y-2">
           <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider px-1 mb-3">Romaneios</h2>
@@ -300,7 +456,7 @@ export default function RomaneioPage() {
           </div>
           <RomaneioPreview rom={selected} />
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

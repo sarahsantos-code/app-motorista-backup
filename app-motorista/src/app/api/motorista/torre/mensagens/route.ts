@@ -12,7 +12,7 @@ function cpfFromToken(req: NextRequest): string {
   }
 }
 
-const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
 
 export async function GET(req: NextRequest) {
   const cpf = cpfFromToken(req);

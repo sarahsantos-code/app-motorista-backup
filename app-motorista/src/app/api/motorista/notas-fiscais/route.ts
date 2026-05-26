@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
   const id = `nf-${Date.now()}`;
   const tamanho = `${(arquivo.size / 1024).toFixed(0)} KB`;
-  const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+  const dashUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
 
   // Resolve motorista name from pre-cadastros
   let motoristaNome = "Motorista";

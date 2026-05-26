@@ -3,7 +3,9 @@
 import { use, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft, MapPin, CheckCircle, AlertTriangle, ScanLine, Navigation2, FileImage,
+  ArrowLeft, MapPin, CheckCircle, AlertTriangle, ScanLine,
+  Navigation2, FileImage, Phone, Package, Weight,
+  DollarSign, Hash, MessageSquare, X,
 } from "lucide-react";
 import { GPSTracker } from "@/components/GPSTracker";
 import { ScannerModal } from "@/components/ScannerModal";
@@ -29,6 +31,14 @@ function calcularDistanciaMetros(
   const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+const STATUS_LABELS: Record<string, { label: string; color: string }> = {
+  PENDENTE:    { label: "Pendente",    color: "bg-yellow-100 text-yellow-700" },
+  EM_TRANSITO: { label: "Em Trânsito", color: "bg-blue-100 text-blue-700" },
+  ENTREGUE:    { label: "Entregue",    color: "bg-green-100 text-green-700" },
+  INSUCESSO:   { label: "Insucesso",   color: "bg-red-100 text-red-700" },
+  OCORRENCIA:  { label: "Ocorrência",  color: "bg-orange-100 text-orange-700" },
+};
 
 type Result = "ENTREGUE" | "INSUCESSO" | null;
 type ModalState = "none" | "scanner" | "confirmar" | "insucesso";
@@ -80,7 +90,7 @@ export default function EntregaPage({
   }, [pedido, tipoParam]);
 
   async function verificarProximidade(): Promise<boolean> {
-    if (!pedido?.lat || !pedido?.lng) return true; // sem coordenadas, permite
+    if (!pedido?.lat || !pedido?.lng) return true;
     return new Promise((resolve) => {
       if (!navigator.geolocation) { resolve(true); return; }
       navigator.geolocation.getCurrentPosition(
@@ -94,7 +104,7 @@ export default function EntregaPage({
             resolve(true);
           }
         },
-        () => resolve(true), // sem GPS, permite
+        () => resolve(true),
         { enableHighAccuracy: true, timeout: 5000 }
       );
     });
@@ -113,12 +123,9 @@ export default function EntregaPage({
       formData.append("tipoAssinatura", data.tipoAssinatura);
       formData.append("observacoes", data.observacoes);
       if (data.gps) formData.append("gps", JSON.stringify(data.gps));
-
       try {
         await fetch("/api/entregas/confirmar", { method: "POST", body: formData });
-      } catch {
-        // offline — sync queue fallback
-      }
+      } catch { /* offline */ }
 
       const payload = {
         pedidoId: orderId,
@@ -134,7 +141,6 @@ export default function EntregaPage({
         gps: data.gps ?? gpsCoords,
         podDataUrl: data.podDataUrl,
       };
-
       try {
         await fetch(`/api/motorista/pedidos/${orderId}/entregar`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -149,13 +155,7 @@ export default function EntregaPage({
           pedidosEntregues: rota.pedidosEntregues + 1,
           pedidos: rota.pedidos.map((p) =>
             p.id === orderId
-              ? {
-                  ...p,
-                  status: "ENTREGUE" as const,
-                  fotoEntrega: data.foto,
-                  assinaturaEntrega: data.assinatura,
-                  dataEntrega: new Date().toISOString(),
-                }
+              ? { ...p, status: "ENTREGUE" as const, fotoEntrega: data.foto, assinaturaEntrega: data.assinatura, dataEntrega: new Date().toISOString() }
               : p
           ),
         });
@@ -190,12 +190,7 @@ export default function EntregaPage({
           ...rota,
           pedidos: rota.pedidos.map((p) =>
             p.id === orderId
-              ? {
-                  ...p,
-                  status: "INSUCESSO" as const,
-                  motivoInsucesso: data.tipoInsucesso as never,
-                  observacaoInsucesso: data.observacoes,
-                }
+              ? { ...p, status: "INSUCESSO" as const, motivoInsucesso: data.tipoInsucesso as never, observacaoInsucesso: data.observacoes }
               : p
           ),
         });
@@ -206,7 +201,7 @@ export default function EntregaPage({
     }
   }
 
-  // ─── result screen ────────────────────────────────────────────────────────────
+  // ─── result screen ─────────────────────────────────────────────────────────
   if (result) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-6 text-center">
@@ -216,8 +211,7 @@ export default function EntregaPage({
         )}>
           {result === "ENTREGUE"
             ? <CheckCircle size={48} className="text-green-500" />
-            : <AlertTriangle size={48} className="text-red-500" />
-          }
+            : <AlertTriangle size={48} className="text-red-500" />}
         </div>
         <h2 className="text-2xl font-black text-gray-900 mb-2">
           {result === "ENTREGUE" ? "Entrega confirmada!" : "Insucesso registrado"}
@@ -249,7 +243,7 @@ export default function EntregaPage({
             <div className="flex items-center justify-between px-4 py-3 bg-white">
               <h3 className="font-bold text-gray-900">Comprovante POD</h3>
               <button onClick={() => setShowPod(false)} className="p-1.5 rounded-xl bg-gray-100">
-                <MapPin size={18} className="text-gray-500" />
+                <X size={18} className="text-gray-500" />
               </button>
             </div>
             <div className="flex-1 overflow-auto flex items-center justify-center p-4">
@@ -283,7 +277,7 @@ export default function EntregaPage({
     );
   }
 
-  // ─── loading skeleton ─────────────────────────────────────────────────────────
+  // ─── loading skeleton ──────────────────────────────────────────────────────
   if (!pedido) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -293,51 +287,34 @@ export default function EntregaPage({
   }
 
   const stop = { address: `${pedido.enderecoLogradouro} ${pedido.enderecoNumero}, ${pedido.enderecoCEP}` };
+  const statusInfo = STATUS_LABELS[pedido.status] ?? STATUS_LABELS.PENDENTE;
 
   return (
     <div className="min-h-full bg-gray-50">
       {/* Header */}
-      <header className="bg-white border-b border-gray-100 px-4 pt-12 pb-4 sticky top-0 z-10">
+      <header className="bg-white border-b border-gray-100 px-4 pt-12 pb-4 sticky top-0 z-10 shadow-sm">
         <button onClick={() => router.back()} className="flex items-center gap-1.5 text-gray-500 mb-3 -ml-1">
           <ArrowLeft size={18} />
-          <span className="text-sm">Rota</span>
+          <span className="text-sm font-medium">Rota</span>
         </button>
-        <div className="flex items-start gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="font-mono text-xs text-blue-600">{pedido.numeroPedido}</p>
-            <h1 className="text-xl font-black text-gray-900 mt-0.5 leading-tight">{pedido.nomeDestinatario}</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {pedido.enderecoLogradouro}, {pedido.enderecoNumero}
-              {pedido.enderecoComplemento ? ` — ${pedido.enderecoComplemento}` : ""}
-            </p>
-            <p className="text-xs text-gray-400">CEP {pedido.enderecoCEP}</p>
-          </div>
-          <button
-            onClick={() => openGoogleMaps(stop)}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-blue-50 text-blue-600 active:bg-blue-100"
-          >
-            <MapPin size={20} />
-          </button>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="font-mono text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">
+            {pedido.numeroPedido}
+          </span>
+          <span className={cn("text-xs font-bold px-2 py-0.5 rounded-lg", statusInfo.color)}>
+            {statusInfo.label}
+          </span>
         </div>
-        <div className="mt-2.5">
+        <h1 className="text-xl font-black text-gray-900 leading-tight">{pedido.nomeDestinatario}</h1>
+        <div className="mt-2">
           <GPSTracker onLocation={handleLocation} showStatus />
         </div>
       </header>
 
       {/* Body */}
-      <div className="px-4 py-6 space-y-4">
-        {/* Scanner gate info box */}
-        <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 flex items-start gap-3">
-          <ScanLine size={20} className="text-blue-600 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-bold text-blue-800">Leitura de etiqueta obrigatória</p>
-            <p className="text-xs text-blue-600 mt-0.5">
-              Escaneie o código de barras da embalagem antes de confirmar ou registrar insucesso.
-            </p>
-          </div>
-        </div>
+      <div className="px-4 py-5 space-y-4 pb-8">
 
-        {/* Alerta de proximidade */}
+        {/* ─── Proximity alert ─── */}
         {proximidadeAlerta && (
           <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex items-start gap-3">
             <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
@@ -345,83 +322,148 @@ export default function EntregaPage({
           </div>
         )}
 
-        {/* Primary CTA */}
-        {tipoParam === "entrega" ? (
-          <button
-            onClick={async () => { const ok = await verificarProximidade(); if (ok) setModal("confirmar"); }}
-            disabled={loading}
-            className="w-full py-5 bg-green-600 text-white font-black rounded-2xl text-lg flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-green-200 disabled:opacity-50"
-          >
-            {loading
-              ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-              : <CheckCircle size={24} />}
-            {loading ? "Processando..." : "✅ Confirmar Entrega"}
-          </button>
-        ) : tipoParam === "insucesso" ? (
-          <button
-            onClick={async () => { const ok = await verificarProximidade(); if (ok) setModal("insucesso"); }}
-            disabled={loading}
-            className="w-full py-5 bg-red-600 text-white font-black rounded-2xl text-lg flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-red-200 disabled:opacity-50"
-          >
-            {loading
-              ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-              : <AlertTriangle size={24} />}
-            {loading ? "Processando..." : "⚠️ Registrar Insucesso"}
-          </button>
-        ) : (
-          <button
-            onClick={async () => { const ok = await verificarProximidade(); if (ok) setModal("scanner"); }}
-            disabled={loading}
-            className="w-full py-5 bg-blue-600 text-white font-black rounded-2xl text-lg flex items-center justify-center gap-3 active:scale-[0.98] transition-all shadow-lg shadow-blue-200 disabled:opacity-50"
-          >
-            {loading
-              ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-              : <ScanLine size={24} />}
-            {loading ? "Processando..." : "📷 Dar Baixa no Pedido"}
-          </button>
-        )}
+        {/* ─── Full order info card ─── */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          {/* Card header */}
+          <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Dados do Pedido</p>
+            <button
+              onClick={() => openGoogleMaps(stop)}
+              className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl active:bg-blue-100"
+            >
+              <MapPin size={13} /> Abrir Mapa
+            </button>
+          </div>
 
-        {/* Pedido summary card */}
-        <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">Resumo do pedido</p>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <p className="text-xs text-gray-400">Destinatário</p>
-              <p className="font-semibold text-gray-900 leading-tight">{pedido.nomeDestinatario}</p>
+          <div className="divide-y divide-gray-50">
+            {/* Destinatário + Telefone */}
+            <div className="px-4 py-3 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Package size={15} className="text-blue-600" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Destinatário</p>
+                <p className="font-bold text-gray-900 text-sm">{pedido.nomeDestinatario}</p>
+                {pedido.telefoneDestinatario && (
+                  <a
+                    href={`tel:${pedido.telefoneDestinatario}`}
+                    className="mt-1 inline-flex items-center gap-1.5 text-xs text-blue-600 font-semibold bg-blue-50 px-2.5 py-1 rounded-lg active:bg-blue-100"
+                  >
+                    <Phone size={11} /> {pedido.telefoneDestinatario}
+                  </a>
+                )}
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-gray-400">Código</p>
-              <p className="font-mono text-xs text-blue-600">{pedido.numeroPedido}</p>
+
+            {/* Endereço */}
+            <div className="px-4 py-3 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <MapPin size={15} className="text-purple-600" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Endereço</p>
+                <p className="font-semibold text-gray-900 text-sm leading-snug">
+                  {pedido.enderecoLogradouro}, {pedido.enderecoNumero}
+                  {pedido.enderecoComplemento ? ` — ${pedido.enderecoComplemento}` : ""}
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  CEP {pedido.enderecoCEP} · {pedido.enderecoCidade}/{pedido.enderecoUF}
+                </p>
+              </div>
             </div>
-            <div className="col-span-2">
-              <p className="text-xs text-gray-400">Endereço</p>
-              <p className="text-sm text-gray-700">
-                {pedido.enderecoLogradouro}, {pedido.enderecoNumero}
-                {pedido.enderecoComplemento ? ` — ${pedido.enderecoComplemento}` : ""}
-              </p>
-              <p className="text-xs text-gray-400">CEP {pedido.enderecoCEP} · {pedido.enderecoCidade}/{pedido.enderecoUF}</p>
+
+            {/* Peso + Valor */}
+            <div className="px-4 py-3 grid grid-cols-2 gap-4">
+              <div className="flex items-start gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Weight size={15} className="text-green-600" />
+                </div>
+                <div>
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Peso</p>
+                  <p className="font-bold text-gray-900 text-sm">{pedido.pesoKg.toFixed(2)} kg</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <DollarSign size={15} className="text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Valor</p>
+                  <p className="font-bold text-gray-900 text-sm">
+                    R$ {pedido.valorDeclarado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
             </div>
+
+            {/* Código de rastreio */}
+            {pedido.codigoRastreio && (
+              <div className="px-4 py-3 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Hash size={15} className="text-orange-600" />
+                </div>
+                <div>
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Rastreio</p>
+                  <p className="font-mono text-sm text-gray-800">{pedido.codigoRastreio}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Observações */}
+            {pedido.observacoes && (
+              <div className="px-4 py-3 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-yellow-50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <MessageSquare size={15} className="text-yellow-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wide mb-0.5">Observações</p>
+                  <p className="text-sm text-gray-700 leading-snug">{pedido.observacoes}</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Instructions */}
-        <div className="space-y-2.5 text-xs text-gray-400">
-          <p className="flex items-start gap-2">
-            <span className="text-blue-500 font-bold mt-0.5">1.</span>
-            Toque em <strong className="text-gray-600">"Dar Baixa"</strong> para escanear a etiqueta
-          </p>
-          <p className="flex items-start gap-2">
-            <span className="text-blue-500 font-bold mt-0.5">2.</span>
-            Após confirmar o pedido, tire a <strong className="text-gray-600">foto do comprovante</strong>
-          </p>
-          <p className="flex items-start gap-2">
-            <span className="text-blue-500 font-bold mt-0.5">3.</span>
-            Colete a <strong className="text-gray-600">assinatura</strong> ou <strong className="text-gray-600">confirmação por voz</strong> do recebedor
-          </p>
-          <p className="flex items-start gap-2">
-            <span className="text-blue-500 font-bold mt-0.5">4.</span>
-            Informe os <strong className="text-gray-600">dados do recebedor</strong> (nome e CPF/RG)
-          </p>
+        {/* ─── Scanner gate info box ─── */}
+        <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 flex items-start gap-3">
+          <ScanLine size={20} className="text-blue-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-bold text-blue-800">Escaneie a etiqueta antes de dar baixa</p>
+            <p className="text-xs text-blue-600 mt-0.5">
+              O código de barras da embalagem será verificado antes de confirmar.
+            </p>
+          </div>
+        </div>
+
+        {/* ─── Action buttons ─── */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={async () => {
+              const ok = await verificarProximidade();
+              if (ok) setModal(tipoParam === "entrega" ? "confirmar" : "scanner");
+            }}
+            disabled={loading}
+            className="py-5 bg-green-600 text-white font-black rounded-2xl text-base flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] transition-all shadow-lg shadow-green-200 disabled:opacity-50"
+          >
+            {loading
+              ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
+              : <CheckCircle size={26} />}
+            <span className="text-sm font-black">ENTREGA</span>
+          </button>
+
+          <button
+            onClick={async () => {
+              const ok = await verificarProximidade();
+              if (ok) setModal("insucesso");
+            }}
+            disabled={loading}
+            className="py-5 bg-red-600 text-white font-black rounded-2xl text-base flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] transition-all shadow-lg shadow-red-200 disabled:opacity-50"
+          >
+            {loading
+              ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
+              : <AlertTriangle size={26} />}
+            <span className="text-sm font-black">INSUCESSO</span>
+          </button>
         </div>
       </div>
 

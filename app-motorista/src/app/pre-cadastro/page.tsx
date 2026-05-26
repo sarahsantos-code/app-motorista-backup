@@ -41,7 +41,7 @@ interface FormData {
   zonasInteresse: string[];
 }
 
-const TIPOS_VEICULO = ["Moto", "Fiat Strada / Saveiro", "Van / Fiorino", "Caminhão leve", "Outro"];
+const TIPOS_VEICULO = ["Moto", "Passeio", "Utilitário", "Van"];
 const DISPONIBILIDADE = ["Seg-Sex", "Sábado", "Domingo", "Feriados"];
 
 const STEPS = [
@@ -56,15 +56,11 @@ const STEPS = [
 const BANCOS = ["Nubank", "Bradesco", "Itaú", "Caixa Econômica Federal", "Banco do Brasil", "Santander", "Inter", "Sicoob", "Outro"];
 
 const CAPITAIS_BR = [
-  { cidade: "Rio Branco", uf: "AC" }, { cidade: "Maceió", uf: "AL" }, { cidade: "Macapá", uf: "AP" },
-  { cidade: "Manaus", uf: "AM" }, { cidade: "Salvador", uf: "BA" }, { cidade: "Fortaleza", uf: "CE" },
-  { cidade: "Brasília", uf: "DF" }, { cidade: "Vitória", uf: "ES" }, { cidade: "Goiânia", uf: "GO" },
-  { cidade: "São Luís", uf: "MA" }, { cidade: "Cuiabá", uf: "MT" }, { cidade: "Campo Grande", uf: "MS" },
-  { cidade: "Belo Horizonte", uf: "MG" }, { cidade: "Belém", uf: "PA" }, { cidade: "João Pessoa", uf: "PB" },
-  { cidade: "Curitiba", uf: "PR" }, { cidade: "Recife", uf: "PE" }, { cidade: "Teresina", uf: "PI" },
-  { cidade: "Rio de Janeiro", uf: "RJ" }, { cidade: "Natal", uf: "RN" }, { cidade: "Porto Alegre", uf: "RS" },
-  { cidade: "Porto Velho", uf: "RO" }, { cidade: "Boa Vista", uf: "RR" }, { cidade: "Florianópolis", uf: "SC" },
-  { cidade: "São Paulo", uf: "SP" }, { cidade: "Aracaju", uf: "SE" }, { cidade: "Palmas", uf: "TO" },
+  "Alvorada", "Araricá", "Arroio dos Ratos", "Cachoeirinha", "Campo Bom",
+  "Canoas", "Capela de Santana", "Charqueadas", "Dois Irmãos", "Eldorado do Sul",
+  "Esteio", "Estância Velha", "Glorinha", "Gravataí", "Guaíba",
+  "Igrejinha", "Ivoti", "Montenegro", "Nova Hartz", "Nova Santa Rita",
+  "Novo Hamburgo", "Parobé", "Portão", "Porto Alegre",
 ];
 
 const INITIAL: FormData = {
@@ -109,7 +105,7 @@ export default function PreCadastroPage() {
     setSubmitting(true);
     setSubmitError("");
     try {
-      const dashboardUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000";
+      const dashboardUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3002";
       const res = await fetch(`${dashboardUrl}/api/pre-cadastros`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -232,7 +228,19 @@ export default function PreCadastroPage() {
             <SectionTitle>Dados do veículo</SectionTitle>
             <Field label="Marca / Modelo" value={form.marcaModelo} onChange={(v) => set("marcaModelo", v)} placeholder="Ex: Fiat Strada 2020" />
             <Field label="Placa *" value={form.placa} onChange={(v) => set("placa", v.toUpperCase())} placeholder="AAA-0000" />
-            <Field label="Ano de fabricação" value={form.anoFabricacao} onChange={(v) => set("anoFabricacao", v)} placeholder="2020" inputMode="numeric" />
+            <div>
+              <label className="block text-xs text-gray-500 mb-1 font-medium">Ano de fabricação</label>
+              <select
+                value={form.anoFabricacao}
+                onChange={(e) => set("anoFabricacao", e.target.value)}
+                className="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-blue-300 bg-white"
+              >
+                <option value="">Selecione o ano</option>
+                {Array.from({ length: 37 }, (_, i) => 2026 - i).map((year) => (
+                  <option key={year} value={String(year)}>{year}</option>
+                ))}
+              </select>
+            </div>
 
             <SectionTitle>Foto do veículo *</SectionTitle>
             <CameraUpload
@@ -359,9 +367,9 @@ export default function PreCadastroPage() {
         {step === 5 && (
           <>
             <div className="bg-blue-50 rounded-2xl p-4 text-sm text-blue-700">
-              Selecione as capitais onde você tem interesse em realizar entregas. Você pode escolher quantas quiser.
+              Selecione as cidades onde você tem interesse em realizar entregas. Você pode escolher quantas quiser.
             </div>
-            <SectionTitle>Capitais de interesse</SectionTitle>
+            <SectionTitle>Cidades de interesse</SectionTitle>
             {(() => {
               const selected: string[] = form.cidadesInteresse ? form.cidadesInteresse.split(",").map((c) => c.trim()).filter(Boolean) : [];
               return (
@@ -377,7 +385,7 @@ export default function PreCadastroPage() {
                     </div>
                   )}
                   <div className="grid grid-cols-1 gap-1.5">
-                    {CAPITAIS_BR.map(({ cidade, uf }) => {
+                    {CAPITAIS_BR.map((cidade) => {
                       const sel = selected.includes(cidade);
                       return (
                         <button key={cidade} type="button"
@@ -387,11 +395,8 @@ export default function PreCadastroPage() {
                           }}
                           className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 text-sm font-medium transition-colors ${sel ? "border-blue-500 bg-blue-50 text-blue-700" : "border-gray-200 text-gray-600"}`}>
                           <span>{cidade}</span>
-                          <div className="flex items-center gap-2">
-                            <span className={`text-xs font-bold ${sel ? "text-blue-400" : "text-gray-300"}`}>{uf}</span>
-                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${sel ? "bg-blue-600 border-blue-600" : "border-gray-300"}`}>
-                              {sel && <span className="text-white text-[10px] font-bold">✓</span>}
-                            </div>
+                          <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${sel ? "bg-blue-600 border-blue-600" : "border-gray-300"}`}>
+                            {sel && <span className="text-white text-[10px] font-bold">✓</span>}
                           </div>
                         </button>
                       );

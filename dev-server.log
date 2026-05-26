@@ -1,0 +1,18 @@
+
+> tms-cubbo@0.1.0 dev
+> next dev --port 3002
+
+▲ Next.js 16.2.6 (Turbopack)
+- Local:         http://localhost:3002
+- Network:       http://192.168.1.33:3002
+- Environments: .env
+✓ Ready in 278ms
+⨯ Another next dev server is already running.
+
+- Local:        http://localhost:3000
+- PID:          19164
+- Dir:          C:\Users\Teste usuário\tms-cubbo
+- Log:          .next\dev\logs\next-development.log
+
+Run taskkill /PID 19164 /F to stop it.
+[?25h

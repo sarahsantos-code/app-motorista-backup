@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Fragment } from "react";
 import {
   AlertTriangle, CheckCircle, Clock, TrendingDown, TrendingUp,
   ChevronDown, ChevronUp, Camera, XCircle,
@@ -323,9 +323,8 @@ export default function SLAPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {historicoInsucessos.map((ins) => (
-                <>
+                <Fragment key={ins.id}>
                   <tr
-                    key={ins.id}
                     className="hover:bg-gray-50 cursor-pointer transition-colors"
                     onClick={() => setExpandedRow(expandedRow === ins.id ? null : ins.id)}
                   >
@@ -350,7 +349,7 @@ export default function SLAPage() {
                     </td>
                   </tr>
                   {expandedRow === ins.id && (
-                    <tr key={`${ins.id}-exp`} className="bg-gray-50">
+                    <tr className="bg-gray-50">
                       <td colSpan={7} className="px-5 py-4">
                         <div className="flex items-start gap-4">
                           {ins.temFoto ? (
@@ -378,7 +377,7 @@ export default function SLAPage() {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>

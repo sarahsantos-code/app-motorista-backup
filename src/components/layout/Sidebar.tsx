@@ -8,12 +8,15 @@ import {
   UserCheck,
   FileText,
   DollarSign,
-  AlertTriangle,
-  Truck,
   BookOpen,
   UserPlus,
   ChevronRight,
+  Headphones,
+  MapPin,
+  ChevronDown,
+  Truck,
 } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
 
@@ -27,50 +30,100 @@ const navGroups = [
   {
     label: "Operações",
     items: [
-      { href: "/dashboard/pedidos", label: "Pedidos", icon: Package },
-      { href: "/dashboard/motoristas", label: "Motoristas", icon: UserCheck },
-      { href: "/dashboard/romaneio", label: "Romaneio PDF", icon: FileText },
+      { href: "/dashboard/pedidos", label: "Consulta de Pedidos", icon: Package },
+      { href: "/dashboard/motoristas", label: "Rotas & Rastreamento", icon: UserCheck },
+      { href: "/dashboard/romaneio", label: "Romaneio / CT-e", icon: FileText },
+      { href: "/dashboard/first-mile", label: "First Mile", icon: Truck },
     ],
   },
   {
     label: "Controle",
     items: [
-      { href: "/dashboard/financeiro", label: "Financeiro / NF", icon: DollarSign },
-      { href: "/dashboard/sla", label: "Torre de Controle SLA", icon: AlertTriangle },
+      { href: "/dashboard/financeiro", label: "Financeiro", icon: DollarSign },
+      { href: "/dashboard/suporte", label: "Suporte - Tower Control", icon: Headphones },
     ],
   },
   {
     label: "Cadastros",
     items: [
-      { href: "/dashboard/pre-cadastros", label: "Motoristas e Docs", icon: UserPlus },
+      { href: "/dashboard/pre-cadastros", label: "Cadastro de Entregadores", icon: UserPlus },
       { href: "/dashboard/treinamentos", label: "Treinamentos", icon: BookOpen },
     ],
   },
 ];
 
+const UNITS = ["Porto Alegre", "Caxias", "Litoral"];
+
 export default function Sidebar() {
   const pathname = usePathname();
+  const [selectedUnit, setSelectedUnit] = useState("Porto Alegre");
+  const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
 
   return (
-    <aside className="w-64 min-h-screen bg-sky-50 text-blue-900 flex flex-col border-r border-blue-100">
+    <aside className="w-60 min-h-screen bg-white text-gray-800 flex flex-col border-r border-gray-200">
       {/* Brand */}
-      <div className="px-5 py-5 border-b border-blue-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-md shadow-blue-200">
-            <Truck size={16} className="text-white" />
-          </div>
-          <div>
-            <Logo size="small" variant="default" />
-            <p className="text-[10px] text-blue-400 mt-0.5 font-medium tracking-wider uppercase">Gestão TMS</p>
+      <div className="bg-gradient-to-br from-blue-600 to-blue-800 px-5 py-5 flex-shrink-0">
+        <div className="flex flex-col items-center gap-2">
+          <Logo size="medium" variant="white" />
+          <div className="flex items-center gap-2 mt-0.5">
+            <div className="h-px w-8 bg-blue-300/50" />
+            <p className="text-[9px] text-blue-200/90 font-bold tracking-[0.18em] uppercase">Gestão TMS</p>
+            <div className="h-px w-8 bg-blue-300/50" />
           </div>
         </div>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 py-4 px-3 space-y-5 overflow-y-auto">
+      <nav className="flex-1 py-3 px-2.5 space-y-4 overflow-y-auto">
+        {/* Unit Selector */}
+        <div className="relative">
+          <button
+            onClick={() => setUnitDropdownOpen((prev) => !prev)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-all"
+          >
+            <MapPin size={13} className="flex-shrink-0 text-gray-400" />
+            <span className="flex-1 truncate text-left">{selectedUnit}</span>
+            <ChevronDown
+              size={12}
+              className={cn(
+                "flex-shrink-0 text-gray-400 transition-transform",
+                unitDropdownOpen && "rotate-180"
+              )}
+            />
+          </button>
+          {unitDropdownOpen && (
+            <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-md z-10 overflow-hidden">
+              {UNITS.map((unit) => (
+                <button
+                  key={unit}
+                  onClick={() => {
+                    setSelectedUnit(unit);
+                    setUnitDropdownOpen(false);
+                  }}
+                  className={cn(
+                    "w-full flex items-center gap-2 px-2.5 py-1.5 text-[12px] font-medium transition-all text-left",
+                    selectedUnit === unit
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                  )}
+                >
+                  <MapPin
+                    size={12}
+                    className={cn(
+                      "flex-shrink-0",
+                      selectedUnit === unit ? "text-blue-500" : "text-gray-400"
+                    )}
+                  />
+                  {unit}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {navGroups.map((group) => (
           <div key={group.label}>
-            <p className="text-[10px] font-bold text-blue-400 uppercase tracking-widest px-3 mb-1.5">
+            <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest px-2.5 mb-1">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -84,24 +137,24 @@ export default function Sidebar() {
                     key={href}
                     href={href}
                     className={cn(
-                      "group flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all",
+                      "group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all",
                       isActive
-                        ? "bg-blue-600 text-white shadow-md shadow-blue-300/40"
-                        : "text-blue-800 hover:bg-blue-100 hover:text-blue-900"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                     )}
                   >
                     <Icon
-                      size={16}
+                      size={14}
                       className={cn(
                         "flex-shrink-0",
                         isActive
                           ? "text-white"
-                          : "text-blue-400 group-hover:text-blue-600"
+                          : "text-gray-400 group-hover:text-blue-600"
                       )}
                     />
                     <span className="flex-1 truncate">{label}</span>
                     {isActive && (
-                      <ChevronRight size={12} className="text-blue-300 flex-shrink-0" />
+                      <ChevronRight size={11} className="text-blue-300 flex-shrink-0" />
                     )}
                   </Link>
                 );
@@ -112,13 +165,13 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="px-5 py-4 border-t border-blue-100 bg-blue-100/50 flex items-center gap-2.5">
-        <div className="w-7 h-7 bg-blue-200 rounded-full flex items-center justify-center flex-shrink-0">
+      <div className="px-3.5 py-3 border-t border-gray-200 flex items-center gap-2 flex-shrink-0">
+        <div className="w-7 h-7 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
           <span className="text-[10px] font-bold text-blue-700">AD</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-blue-900 truncate">Admin Cubbo</p>
-          <p className="text-[10px] text-blue-400">v1.0.0</p>
+          <p className="text-[12px] font-semibold text-gray-800 truncate">Admin Cubbo</p>
+          <p className="text-[10px] text-gray-400">v1.0.0</p>
         </div>
       </div>
     </aside>

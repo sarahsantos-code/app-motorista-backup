@@ -42,6 +42,8 @@ interface TimelineEvt { label: string; done: boolean; ts: string | null; icon: s
 interface EnderecoAlteracao {
   novoEndereco: string; justificativa: string; alteradoEm: string;
 }
+type LocalizacaoPedido = "CD Porto Alegre" | "Em Transferência" | "CD Santa Catarina" | "Em Rota de Entrega";
+
 interface PedidoDetail {
   id: string; numeroPedido: string; nomeDestinatario: string;
   telefoneDestinatario: string; enderecoCompleto: string;
@@ -53,6 +55,9 @@ interface PedidoDetail {
   timeline: TimelineEvt[];
   podFoto?: string; podAssinatura?: string; podRecebedor?: string;
   alteracaoEndereco?: EnderecoAlteracao;
+  localizacaoAtual: LocalizacaoPedido;
+  isColeta: boolean;
+  isReversa?: boolean;
 }
 
 const pedidosMock: PedidoDetail[] = [
@@ -65,6 +70,8 @@ const pedidosMock: PedidoDetail[] = [
     motorista: "Roberto Ferreira", motoristaPlaca: "ABC-1D34", motoristaVeiculo: "Fiat Strada",
     dataPrevistaEntrega: new Date("2025-05-12"), codigoRastreio: "BR123456789BR",
     createdAt: new Date("2025-05-08"),
+    localizacaoAtual: "Em Rota de Entrega",
+    isColeta: false,
     timeline: [
       { label: "Pedido criado", done: true, ts: "08/05 09:00", icon: "check" },
       { label: "Aprovado sistema", done: true, ts: "08/05 09:05", icon: "check" },
@@ -85,6 +92,8 @@ const pedidosMock: PedidoDetail[] = [
     motorista: "Paulo Santos", motoristaPlaca: "GHI-3F78", motoristaVeiculo: "Renault Master",
     dataPrevistaEntrega: new Date("2025-05-09"), codigoRastreio: "JD987654321BR",
     createdAt: new Date("2025-05-07"),
+    localizacaoAtual: "CD Santa Catarina",
+    isColeta: false,
     timeline: [
       { label: "Pedido criado", done: true, ts: "07/05 10:00", icon: "check" },
       { label: "Aprovado sistema", done: true, ts: "07/05 10:02", icon: "check" },
@@ -106,6 +115,8 @@ const pedidosMock: PedidoDetail[] = [
     motorista: null, motoristaPlaca: null, motoristaVeiculo: null,
     dataPrevistaEntrega: new Date("2025-05-14"), codigoRastreio: null,
     createdAt: new Date("2025-05-09"),
+    localizacaoAtual: "CD Porto Alegre",
+    isColeta: true,
     timeline: [
       { label: "Pedido criado", done: true, ts: "09/05 08:00", icon: "check" },
       { label: "Aprovado sistema", done: false, ts: null, icon: "circle" },
@@ -129,6 +140,8 @@ const pedidosMock: PedidoDetail[] = [
     motorista: "Roberto Ferreira", motoristaPlaca: "ABC-1D34", motoristaVeiculo: "Fiat Strada",
     dataPrevistaEntrega: new Date("2025-05-09"), codigoRastreio: "LG112233445BR",
     createdAt: new Date("2025-05-09"),
+    localizacaoAtual: "Em Transferência",
+    isColeta: false,
     timeline: [
       { label: "Pedido criado", done: true, ts: "09/05 07:00", icon: "check" },
       { label: "Aprovado sistema", done: true, ts: "09/05 07:02", icon: "check" },
@@ -137,6 +150,25 @@ const pedidosMock: PedidoDetail[] = [
       { label: "Saiu para entrega", done: true, ts: "09/05 10:00", icon: "check" },
       { label: "Em entrega (última milha)", done: true, ts: "09/05 11:00", icon: "check" },
       { label: "Ocorrência registrada", done: true, ts: "09/05 11:20", icon: "alert" },
+    ],
+  },
+  {
+    id: "5", numeroPedido: "REV-2025-001", nomeDestinatario: "Fernanda Rocha",
+    telefoneDestinatario: "(51) 99988-7766", enderecoCompleto: "Av. Ipiranga, 500 — Centro",
+    enderecoCidade: "Porto Alegre", enderecoUF: "RS", enderecoCEP: "90160-093",
+    volumes: 1, pesoKg: 1.5, valorDeclarado: 180.0,
+    tipoServico: "ECONOMICO" as TipoServico, status: "EM_TRANSITO" as StatusPedido,
+    motorista: "Marcos Oliveira", motoristaPlaca: "DEF-2E56", motoristaVeiculo: "VW Saveiro",
+    dataPrevistaEntrega: new Date("2025-05-13"), codigoRastreio: "RV554433221BR",
+    createdAt: new Date("2025-05-10"),
+    localizacaoAtual: "Em Rota de Entrega",
+    isColeta: false, isReversa: true,
+    timeline: [
+      { label: "Devolução solicitada", done: true, ts: "10/05 08:00", icon: "check" },
+      { label: "Autorizada para coleta", done: true, ts: "10/05 09:00", icon: "check" },
+      { label: "Coletado pelo motorista", done: true, ts: "10/05 14:00", icon: "check" },
+      { label: "Em retorno ao CD", done: false, ts: null, icon: "circle" },
+      { label: "Recebido no CD", done: false, ts: null, icon: "circle" },
     ],
   },
 ];
@@ -446,9 +478,10 @@ interface FilterState {
   motorista: string;
   tipoServico: TipoServico | "";
   prazo: "todos" | "hoje" | "atrasado";
+  tipoPedido: "" | "NORMAL" | "COLETA" | "REVERSA";
 }
 
-const FILTER_INIT: FilterState = { status: "", motorista: "", tipoServico: "", prazo: "todos" };
+const FILTER_INIT: FilterState = { status: "", motorista: "", tipoServico: "", prazo: "todos", tipoPedido: "" };
 
 function FilterPanel({
   filters,
@@ -522,6 +555,19 @@ function FilterPanel({
             <option value="atrasado">Atrasados</option>
           </select>
         </div>
+        <div>
+          <label className="text-xs font-semibold text-gray-500 mb-1 block">Tipo de Pedido</label>
+          <select
+            value={filters.tipoPedido}
+            onChange={(e) => onChange({ tipoPedido: e.target.value as FilterState["tipoPedido"] })}
+            className="w-full border border-gray-200 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:border-blue-300 bg-white"
+          >
+            <option value="">Todos</option>
+            <option value="NORMAL">Normal</option>
+            <option value="COLETA">Coleta</option>
+            <option value="REVERSA">Reversa</option>
+          </select>
+        </div>
       </div>
     </div>
   );
@@ -560,6 +606,10 @@ export default function PedidosPage() {
     const matchStatus = !filters.status || p.status === filters.status;
     const matchMotorista = !filters.motorista || p.motorista === filters.motorista;
     const matchServico = !filters.tipoServico || p.tipoServico === filters.tipoServico;
+    const matchTipo = !filters.tipoPedido ? true :
+      filters.tipoPedido === "COLETA" ? p.isColeta :
+      filters.tipoPedido === "REVERSA" ? !!p.isReversa :
+      !p.isColeta && !p.isReversa;
     const matchPrazo = filters.prazo === "todos" ? true :
       filters.prazo === "hoje" ? (
         p.dataPrevistaEntrega >= today &&
@@ -567,7 +617,7 @@ export default function PedidosPage() {
       ) : (
         p.dataPrevistaEntrega < today && p.status !== "ENTREGUE"
       );
-    return matchSearch && matchQuickStatus && matchStatus && matchMotorista && matchServico && matchPrazo;
+    return matchSearch && matchQuickStatus && matchStatus && matchMotorista && matchServico && matchTipo && matchPrazo;
   });
 
   const activeFilterCount = Object.values(filters).filter((v) => v && v !== "todos").length;
@@ -576,7 +626,7 @@ export default function PedidosPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pedidos</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Consulta de Pedidos</h1>
           <p className="text-sm text-gray-500 mt-1">Gestão de ordens de coleta e entrega</p>
         </div>
         <div className="flex items-center gap-3">
@@ -724,7 +774,7 @@ export default function PedidosPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
                 <tr>
-                  {["Pedido", "Destinatário", "Destino", "Peso", "Valor", "Serviço", "Motorista", "Prazo", "Status", "Ações"].map((h) => (
+                  {["Pedido", "Tipo", "Destinatário", "Destino", "Localização", "Peso", "Valor", "Serviço", "Motorista", "Prazo", "Status", "Ações"].map((h) => (
                     <th key={h} className="px-5 py-3 text-left font-semibold tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -748,8 +798,36 @@ export default function PedidosPage() {
                         </div>
                       )}
                     </td>
+                    <td className="px-5 py-3">
+                      {pedido.isReversa ? (
+                        <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 whitespace-nowrap">
+                          Reversa
+                        </span>
+                      ) : pedido.isColeta ? (
+                        <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">
+                          Coleta
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 whitespace-nowrap">
+                          Entrega
+                        </span>
+                      )}
+                    </td>
                     <td className="px-5 py-3 font-medium text-gray-900">{pedido.nomeDestinatario}</td>
                     <td className="px-5 py-3 text-gray-500">{pedido.enderecoCidade}/{pedido.enderecoUF}</td>
+                    <td className="px-5 py-3">
+                      <div className="space-y-1">
+                        <span className={cn(
+                          "inline-block text-[10px] px-2 py-0.5 rounded-full font-semibold whitespace-nowrap",
+                          pedido.localizacaoAtual === "CD Porto Alegre" ? "bg-purple-100 text-purple-700" :
+                          pedido.localizacaoAtual === "Em Transferência" ? "bg-amber-100 text-amber-700" :
+                          pedido.localizacaoAtual === "CD Santa Catarina" ? "bg-indigo-100 text-indigo-700" :
+                          "bg-green-100 text-green-700"
+                        )}>
+                          {pedido.localizacaoAtual}
+                        </span>
+                      </div>
+                    </td>
                     <td className="px-5 py-3 text-gray-500">{pedido.pesoKg} kg</td>
                     <td className="px-5 py-3 text-gray-500">{formatCurrency(pedido.valorDeclarado)}</td>
                     <td className="px-5 py-3">
@@ -776,7 +854,7 @@ export default function PedidosPage() {
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-5 py-10 text-center text-gray-400">
+                    <td colSpan={11} className="px-5 py-10 text-center text-gray-400">
                       <BarChart2 size={32} className="mx-auto mb-2 opacity-20" />
                       <p className="text-sm">Nenhum pedido encontrado com os filtros selecionados</p>
                     </td>
